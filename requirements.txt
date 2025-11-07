@@ -1,0 +1,10 @@
+
+opencv-python
+numpy
+scenedetect
+ffmpeg-python
+pysrt
+pytesseract
+ultralytics
+python-docx
+PyYAML
