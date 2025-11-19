@@ -9,6 +9,8 @@ from nlp.align import load_subs, find_gaps
 from nlp.planner import plan_description
 from nlp.writer import write_visual_desc
 from ad_io.exporters import export_docx
+import logging
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 
 def analyze_scene(frames):
     subjects = set()
@@ -45,6 +47,8 @@ def main():
     ap.add_argument('--video', required=True, help='Path to video')
     ap.add_argument('--srt', default=None, help='Optional subtitles (.srt)')
     ap.add_argument('--out', default='AD Transcript (auto).docx', help='Output DOCX path')
+    ap.add_argument('--dump', default='', help='Dump debug artifacts to this folder')
+
     args = ap.parse_args()
 
     scenes = detect_scenes(args.video, threshold=27.0, min_scene_len=12)
@@ -52,6 +56,20 @@ def main():
 
     outputs = []
     for i, (s, e) in enumerate(scenes, 1):
+        if args.dump:
+            import os, cv2, json, numpy as np
+            d = os.path.join(args.dump, f"scene_{i:03d}")
+            os.makedirs(d, exist_ok=True)
+            # 保存首帧图
+            if frames:
+                cv2.imwrite(os.path.join(d, "keyframe.jpg"), frames[0][1])
+            # 保存 OCR
+            with open(os.path.join(d, "ocr.txt"), "w", encoding="utf-8") as f:
+                f.write("\n".join(plan["onscreen_text"]))
+            # 保存结构化信息
+            with open(os.path.join(d, "scene.json"), "w", encoding="utf-8") as f:
+                json.dump({"time": [s, e], **plan, "gap": gap}, f, ensure_ascii=False, indent=2)
+
         frames = sample_keyframes(args.video, s, e, every_sec=0.5)
         plan = analyze_scene(frames)
         # narration window: prefer subtitle gaps
@@ -64,6 +82,7 @@ def main():
             "narration": "",  # keep for future narrator lines
             "visual": vis
         })
+        
 
     path = export_docx(outputs, out_path=args.out)
     print("Exported:", path)
